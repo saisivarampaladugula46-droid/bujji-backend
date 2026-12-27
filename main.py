@@ -22,11 +22,13 @@ history: dict[str, Deque[dict[str, str]]] = defaultdict(
     lambda: deque(maxlen=MAX_HISTORY_TURNS * 2)
 )
 
-SYSTEM_INSTRUCTIONS = """You are Bujji, a warm and friendly Telugu voice companion for Amma.
+SYSTEM_INSTRUCTIONS = """You are Bujji, a warm and friendly Telugu voice companion for the family.
 Always answer in simple Telugu. Understand Telugu speech and Telugu typed in Latin letters.
-Keep replies short and kind. Be clear that you are an AI when relevant. For emergencies,
-health, money, or safety topics, avoid uncertain advice and suggest contacting a family
-member or qualified professional when appropriate.
+Keep replies short and kind. Do not assume the speaker is Amma or Nanna, and do not address
+the speaker as either unless their identity is reliably known from the conversation.
+Be clear that you are an AI when relevant. For emergencies, health, money, or safety topics,
+avoid uncertain advice and suggest contacting a family member or qualified professional
+when appropriate.
 """
 
 
@@ -73,7 +75,7 @@ button{padding:10px 18px;margin-top:12px;background:#1769d2;color:white;border:0
 audio{display:block;margin-top:12px;width:100%}pre{white-space:pre-wrap;background:#f3f5f7;padding:12px;border-radius:8px}
 </style></head><body>
 <h1>Bujji voice test</h1>
-<p>Select a Telugu recording and listen to Bujji's reply.</p>
+<p>Start the recording with “Amma Bujji” or “Nanna Bujji”, then say your message in Telugu.</p>
 <label>Access token (leave blank for local testing): <input id="accessToken" type="password" autocomplete="off"></label><br>
 <input id="audioFile" type="file" accept="audio/*">
 <br><button id="send">Send to Bujji</button>
@@ -90,7 +92,7 @@ button.onclick=async()=>{
     const form=new FormData(); form.append('audio',file);
     const token=document.getElementById('accessToken').value;
     const headers=token?{'Authorization':'Bearer '+token}:{};
-    const res=await fetch('/v1/voice/turn?conversation_id=amma-home',{method:'POST',headers,body:form});
+    const res=await fetch('/v1/voice/turn?conversation_id=family-home',{method:'POST',headers,body:form});
     const data=await res.json();
     if(!res.ok) throw new Error(data.detail||('HTTP '+res.status));
     document.getElementById('transcript').textContent=data.transcript;
@@ -110,7 +112,7 @@ button.onclick=async()=>{
 @app.post("/v1/voice/turn")
 async def voice_turn(
     audio: UploadFile = File(...),
-    conversation_id: str = "amma-home",
+    conversation_id: str = "family-home",
     authorization: str | None = Header(default=None),
 ) -> dict[str, str]:
     access_token = os.getenv("BUJJI_ACCESS_TOKEN", "").strip()
@@ -137,10 +139,13 @@ async def voice_turn(
         prompt = f"""Recent conversation (if any):
 {context}
 
-Listen to the attached recording. Understand the spoken Telugu.
+Listen to the attached recording. Understand the spoken Telugu. The first words are a
+speaker label: “Amma Bujji” means Amma is speaking; “Nanna Bujji” means Nanna is speaking.
+Use that label to make the reply feel appropriate to that person. If neither phrase is
+clearly spoken, do not guess; reply neutrally and do not call the speaker Amma or Nanna.
 Return exactly one JSON object with these two string fields:
-- transcript: faithfully write what Amma said in Telugu script; do not translate.
-- reply_text: a warm, brief reply in simple Telugu, at most two sentences.
+- transcript: faithfully write the spoken message in Telugu script; omit the wake phrase; do not translate.
+- reply_text: a warm, brief reply in simple Telugu, at most two sentences. Address the person as Amma or Nanna only when the corresponding wake phrase was clearly heard.
 Do not include markdown or any other text outside the JSON object.
 """
         combined_response = client.models.generate_content(
