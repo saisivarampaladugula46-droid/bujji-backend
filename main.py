@@ -75,7 +75,7 @@ button{padding:10px 18px;margin-top:12px;background:#1769d2;color:white;border:0
 audio{display:block;margin-top:12px;width:100%}pre{white-space:pre-wrap;background:#f3f5f7;padding:12px;border-radius:8px}
 </style></head><body>
 <h1>Bujji voice test</h1>
-<p>Start the recording with “Amma Bujji” or “Nanna Bujji”, then say your message in Telugu.</p>
+<p>Start the recording with “Bujji” if Amma is speaking or “Bujjamma” if Nanna is speaking, then say your message in Telugu.</p>
 <label>Access token (leave blank for local testing): <input id="accessToken" type="password" autocomplete="off"></label><br>
 <input id="audioFile" type="file" accept="audio/*">
 <br><button id="send">Send to Bujji</button>
@@ -139,12 +139,12 @@ async def voice_turn(
         prompt = f"""Recent conversation (if any):
 {context}
 
-Listen to the attached recording. Understand the spoken Telugu. The first words are a
-speaker label: “Amma Bujji” means Amma is speaking; “Nanna Bujji” means Nanna is speaking.
+Listen to the attached recording. Understand the spoken Telugu. The first word is a
+speaker label: “Bujji” means Amma is speaking; “Bujjamma” means Nanna is speaking.
 Use that label to make the reply feel appropriate to that person. If neither phrase is
 clearly spoken, do not guess; reply neutrally and do not call the speaker Amma or Nanna.
 Return exactly one JSON object with these two string fields:
-- transcript: faithfully write the spoken message in Telugu script; omit the wake phrase; do not translate.
+- transcript: faithfully write the spoken message in Telugu script; omit the wake word; do not translate.
 - reply_text: a warm, brief reply in simple Telugu, at most two sentences. Address the person as Amma or Nanna only when the corresponding wake phrase was clearly heard.
 Do not include markdown or any other text outside the JSON object.
 """
