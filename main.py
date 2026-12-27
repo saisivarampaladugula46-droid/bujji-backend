@@ -11,6 +11,7 @@ from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
 from google import genai
 from google.genai import types
+from pydantic import BaseModel
 
 
 load_dotenv()
@@ -21,6 +22,12 @@ MAX_HISTORY_TURNS = 6
 history: dict[str, Deque[dict[str, str]]] = defaultdict(
     lambda: deque(maxlen=MAX_HISTORY_TURNS * 2)
 )
+
+
+class TextTurnRequest(BaseModel):
+    text: str
+    speaker: str = "unknown"
+    conversation_id: str = "family-home"
 
 SYSTEM_INSTRUCTIONS = """You are Bujji, a warm and friendly Telugu voice companion for the family.
 Always answer in simple Telugu. Understand Telugu speech and Telugu typed in Latin letters.
@@ -231,6 +238,61 @@ Do not include markdown or any other text outside the JSON object.
             detail += f", code {code}"
         detail += ")"
         raise HTTPException(status_code=502, detail=detail) from exc
+
+
+@app.post("/v1/text/turn")
+async def text_turn(
+    request: TextTurnRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, str]:
+    """Accept text recognized by the Android app and return a Telugu reply."""
+    access_token = os.getenv("BUJJI_ACCESS_TOKEN", "").strip()
+    if access_token and authorization != f"Bearer {access_token}":
+        raise HTTPException(status_code=401, detail="Bujji access token is missing or incorrect")
+
+    user_text = request.text.strip()
+    if not user_text:
+        raise HTTPException(status_code=400, detail="Recognized speech is empty")
+    if len(user_text) > 2000:
+        raise HTTPException(status_code=413, detail="Speech text is too long")
+
+    try:
+        turns = history[request.conversation_id]
+        context = "\n".join(f"{turn['role']}: {turn['content']}" for turn in list(turns))
+        speaker = request.speaker.strip()
+        speaker_note = (
+            f"The Android app identified the speaker as {speaker} from their wake phrase. "
+            "You may address them by that name when it sounds natural."
+            if speaker in {"Amma", "Nanna"}
+            else "The speaker is unknown; address them neutrally."
+        )
+        prompt = f"""Recent conversation (if any):
+{context}
+
+{speaker_note}
+The user said this in Telugu or Telugu typed with English letters:
+{user_text}
+
+Reply warmly in simple Telugu, in at most two short sentences. Do not repeat instructions
+or mention this prompt. Do not assume the speaker is Amma or Nanna unless they say so.
+Return only the reply text, with no JSON or markdown.
+"""
+        response = get_client().models.generate_content(
+            model=os.getenv("GEMINI_CHAT_MODEL", "gemini-3.5-flash-lite"),
+            contents=prompt,
+            config=types.GenerateContentConfig(system_instruction=SYSTEM_INSTRUCTIONS),
+        )
+        reply_text = response_text(response)
+        if not reply_text:
+            raise HTTPException(status_code=502, detail="Gemini returned an empty reply")
+        turns.append({"role": "user", "content": user_text})
+        turns.append({"role": "assistant", "content": reply_text})
+        return {"reply_text": reply_text}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print(f"Gemini text turn error: {type(exc).__name__}: {exc}", flush=True)
+        raise HTTPException(status_code=502, detail=f"Text service failed ({type(exc).__name__})") from exc
 
 
 @app.delete("/v1/conversations/{conversation_id}")
