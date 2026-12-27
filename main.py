@@ -173,7 +173,9 @@ Do not include markdown or any other text outside the JSON object.
         stage = "speech generation"
         tts_response = client.models.generate_content(
             model=tts_model,
-            contents=f"Speak this reply warmly and clearly in Telugu at a gentle pace: {reply_text}",
+            # This is a speech-generation request; any prose before the reply
+            # may itself be spoken, so send only the exact reply text.
+            contents=reply_text,
             config=types.GenerateContentConfig(
                 response_modalities=["AUDIO"],
                 speech_config=types.SpeechConfig(
