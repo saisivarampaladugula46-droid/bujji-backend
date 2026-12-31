@@ -77,7 +77,7 @@ public final class BujjiNotificationListener extends NotificationListenerService
     private String classify(String pkg, Notification n, String title, String text) {
         String joined = (title + " " + text).toLowerCase(Locale.ROOT);
         boolean call = Notification.CATEGORY_CALL.equals(n.category)
-                || n.isOngoing()
+                || (n.flags & Notification.FLAG_ONGOING_EVENT) != 0
                 || joined.contains("incoming call")
                 || joined.contains("voice call")
                 || joined.contains("video call")
