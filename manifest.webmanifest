@@ -1,0 +1,13 @@
+{
+  "name": "Bujji Family Companion",
+  "short_name": "Bujji",
+  "description": "A warm Telugu voice companion for your family.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbf8f2",
+  "theme_color": "#fbf8f2",
+  "icons": [
+    { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

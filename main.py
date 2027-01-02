@@ -4,11 +4,12 @@ import json
 import os
 import wave
 from collections import defaultdict, deque
+from pathlib import Path
 from typing import Deque
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
@@ -16,6 +17,7 @@ from pydantic import BaseModel
 
 load_dotenv()
 app = FastAPI(title="Bujji Backend", version="0.2.0")
+PROJECT_DIR = Path(__file__).resolve().parent
 
 MAX_AUDIO_BYTES = 12 * 1024 * 1024
 MAX_HISTORY_TURNS = 6
@@ -72,48 +74,24 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "bujji-backend", "provider": "gemini"}
 
 
-@app.get("/", response_class=HTMLResponse)
-def test_page() -> str:
-    return """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bujji voice test</title><style>
-body{font:16px system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 18px;color:#202124}
-button{padding:10px 18px;margin-top:12px;background:#1769d2;color:white;border:0;border-radius:7px;cursor:pointer}
-audio{display:block;margin-top:12px;width:100%}pre{white-space:pre-wrap;background:#f3f5f7;padding:12px;border-radius:8px}
-</style></head><body>
-<h1>Bujji voice test</h1>
-<p>Start the recording with “Bujji” if Amma is speaking or “Bujjamma” if Nanna is speaking, then say your message in Telugu.</p>
-<label>Access token (leave blank for local testing): <input id="accessToken" type="password" autocomplete="off"></label><br>
-<input id="audioFile" type="file" accept="audio/*">
-<br><button id="send">Send to Bujji</button>
-<p id="status"></p><h3>Transcript</h3><pre id="transcript"></pre>
-<h3>Bujji reply</h3><pre id="reply"></pre><audio id="player" controls></audio>
-<script>
-const button=document.getElementById('send');
-button.onclick=async()=>{
-  const file=document.getElementById('audioFile').files[0];
-  if(!file){alert('Select an audio file first.');return;}
-  button.disabled=true; document.getElementById('status').textContent='Bujji is listening...';
-  document.getElementById('transcript').textContent=''; document.getElementById('reply').textContent='';
-  try{
-    const form=new FormData(); form.append('audio',file);
-    const token=document.getElementById('accessToken').value;
-    const headers=token?{'Authorization':'Bearer '+token}:{};
-    const res=await fetch('/v1/voice/turn?conversation_id=family-home',{method:'POST',headers,body:form});
-    const data=await res.json();
-    if(!res.ok) throw new Error(data.detail||('HTTP '+res.status));
-    document.getElementById('transcript').textContent=data.transcript;
-    document.getElementById('reply').textContent=data.reply_text;
-    const raw=atob(data.audio_base64), bytes=new Uint8Array(raw.length);
-    for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
-    const player=document.getElementById('player');
-    player.src=URL.createObjectURL(new Blob([bytes],{type:data.audio_mime_type||'audio/wav'}));
-    document.getElementById('status').textContent='Complete! Playing Bujji reply.';
-    await player.play();
-  }catch(err){document.getElementById('status').textContent='Error: '+err.message;}
-  finally{button.disabled=false;}
-};
-</script></body></html>"""
+@app.get("/", response_class=FileResponse)
+def home_page() -> FileResponse:
+    return FileResponse(PROJECT_DIR / "index.html")
+
+
+@app.get("/manifest.webmanifest")
+def web_manifest() -> FileResponse:
+    return FileResponse(PROJECT_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker() -> FileResponse:
+    return FileResponse(PROJECT_DIR / "sw.js", media_type="application/javascript")
+
+
+@app.get("/icon.svg")
+def app_icon() -> FileResponse:
+    return FileResponse(PROJECT_DIR / "icon.svg", media_type="image/svg+xml")
 
 
 @app.post("/v1/voice/turn")
